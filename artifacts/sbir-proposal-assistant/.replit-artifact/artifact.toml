@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "SBIR Proposal Assistant"
+description = "A focused workspace for discovering SBIR/STTR funding opportunities, matching them to a company profile, and turning selected opportunities into editable proposal-form drafts."
+version = "1.0.0"
+id = "artifacts/sbir-proposal-assistant"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22838
+
+[services.development]
+run = "pnpm --filter @workspace/sbir-proposal-assistant run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sbir-proposal-assistant", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/sbir-proposal-assistant/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22838"
+BASE_PATH = "/"

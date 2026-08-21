@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: opportunities
+    description: SBIR/STTR funding opportunities
+  - name: workspace
+    description: Company profile and proposal workspace
 paths:
   /healthz:
     get:
@@ -24,6 +28,128 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /opportunities:
+    get:
+      operationId: listOpportunities
+      tags: [opportunities]
+      summary: Search SBIR/STTR opportunities
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string }
+        - name: agency
+          in: query
+          required: false
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: number, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: Matching opportunities
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Opportunity" }
+  /opportunities/{id}:
+    get:
+      operationId: getOpportunity
+      tags: [opportunities]
+      summary: Get an opportunity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Opportunity details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Opportunity" }
+        "404": { description: Not found }
+  /profile:
+    get:
+      operationId: getCompanyProfile
+      tags: [workspace]
+      summary: Get the current company profile
+      responses:
+        "200":
+          description: Company profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompanyProfile" }
+    put:
+      operationId: saveCompanyProfile
+      tags: [workspace]
+      summary: Save the current company profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompanyProfileInput" }
+      responses:
+        "200":
+          description: Saved company profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CompanyProfile" }
+  /drafts:
+    get:
+      operationId: listDrafts
+      tags: [workspace]
+      summary: List proposal drafts
+      responses:
+        "200":
+          description: Proposal drafts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ProposalDraft" }
+    post:
+      operationId: createDraft
+      tags: [workspace]
+      summary: Create a proposal draft from an opportunity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProposalDraftInput" }
+      responses:
+        "201":
+          description: Created proposal draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalDraft" }
+  /drafts/{id}:
+    patch:
+      operationId: updateDraft
+      tags: [workspace]
+      summary: Update a proposal draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProposalDraftUpdate" }
+      responses:
+        "200":
+          description: Updated proposal draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProposalDraft" }
 components:
   schemas:
     HealthStatus:
@@ -33,4 +159,72 @@ components:
           type: string
       required:
         - status
+    Opportunity:
+      type: object
+      required: [id, agency, topic, title, phase, deadline, awardCeiling, matchScore, tags, summary, url]
+      properties:
+        id: { type: string }
+        agency: { type: string }
+        topic: { type: string }
+        title: { type: string }
+        phase: { type: string }
+        deadline: { type: string }
+        awardCeiling: { type: number }
+        matchScore: { type: number }
+        tags:
+          type: array
+          items: { type: string }
+        summary: { type: string }
+        url: { type: string }
+        status: { type: string }
+    CompanyProfile:
+      type: object
+      required: [companyName, mission, capabilities, keywords, state]
+      properties:
+        companyName: { type: string }
+        mission: { type: string }
+        capabilities: { type: string }
+        keywords: { type: string }
+        state: { type: string }
+    CompanyProfileInput:
+      type: object
+      required: [companyName, mission, capabilities, keywords, state]
+      properties:
+        companyName: { type: string }
+        mission: { type: string }
+        capabilities: { type: string }
+        keywords: { type: string }
+        state: { type: string }
+    ProposalDraft:
+      type: object
+      required: [id, opportunityId, opportunityTitle, status, updatedAt, sections]
+      properties:
+        id: { type: string }
+        opportunityId: { type: string }
+        opportunityTitle: { type: string }
+        status: { type: string }
+        updatedAt: { type: string }
+        sections:
+          type: array
+          items: { $ref: "#/components/schemas/DraftSection" }
+    DraftSection:
+      type: object
+      required: [id, label, content, completion]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        content: { type: string }
+        completion: { type: number }
+    ProposalDraftInput:
+      type: object
+      required: [opportunityId]
+      properties:
+        opportunityId: { type: string }
+    ProposalDraftUpdate:
+      type: object
+      required: [sections]
+      properties:
+        sections:
+          type: array
+          items: { $ref: "#/components/schemas/DraftSection" }
 

@@ -1,0 +1,396 @@
+import { useEffect, useMemo, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Download,
+  FilePenLine,
+  Filter,
+  Globe2,
+  LayoutDashboard,
+  Lightbulb,
+  Menu,
+  Search,
+  Send,
+  Settings2,
+  Sparkles,
+  Target,
+  UserRound,
+  X,
+} from "lucide-react";
+import {
+  getGetOpportunityQueryKey,
+  useCreateDraft,
+  useGetCompanyProfile,
+  useGetOpportunity,
+  useHealthCheck,
+  useListDrafts,
+  useListOpportunities,
+  useSaveCompanyProfile,
+  useUpdateDraft,
+} from "@workspace/api-client-react";
+import { Link, Route, Switch, useLocation, useParams, Router as WouterRouter } from "wouter";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import NotFound from "@/pages/not-found";
+import "./index.css";
+
+const queryClient = new QueryClient();
+
+type Opportunity = {
+  id: string;
+  agency: string;
+  topic: string;
+  title: string;
+  phase: string;
+  deadline: string;
+  awardCeiling: number;
+  matchScore: number;
+  tags: string[];
+  summary: string;
+  url: string;
+  status?: string;
+};
+
+type DraftSection = { id: string; label: string; content: string; completion: number };
+type Draft = {
+  id: string;
+  opportunityId: string;
+  opportunityTitle: string;
+  status: string;
+  updatedAt: string;
+  sections: DraftSection[];
+};
+
+const agencyColors: Record<string, string> = {
+  NIH: "agency-nih",
+  DARPA: "agency-darpa",
+  NASA: "agency-nasa",
+  DOE: "agency-doe",
+  NSF: "agency-nsf",
+  DOD: "agency-dod",
+};
+
+function formatDate(value: string) {
+  if (!value) return "Date pending";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
+}
+
+function formatMoney(value: number) {
+  if (!value) return "Not listed";
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+}
+
+function initials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase() || "RS";
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { data: health } = useHealthCheck();
+  const isHome = location === "/";
+  const navItems = [
+    { href: "/", label: "Discover opportunities", icon: Search },
+    { href: "/profile", label: "Company profile", icon: UserRound },
+  ];
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
+        <div className="brand-lockup">
+          <div className="brand-mark"><span>SB</span><span>IR</span></div>
+          <div>
+            <div className="brand-name">Grantline</div>
+            <div className="brand-caption">Proposal workspace</div>
+          </div>
+          <button className="icon-button sidebar-close" onClick={() => setMobileOpen(false)} aria-label="Close menu" data-testid="button-close-menu"><X size={18} /></button>
+        </div>
+        <div className="workspace-switcher">
+          <div className="company-avatar">R</div>
+          <div className="workspace-copy"><strong>Radian Systems</strong><span>Workspace</span></div>
+          <ChevronDown size={15} />
+        </div>
+        <div className="sidebar-label">Workspace</div>
+        <nav className="main-nav">
+          {navItems.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} onClick={() => setMobileOpen(false)} className={`nav-link ${location === href ? "nav-link-active" : ""}`} data-testid={`link-${href === "/" ? "discover" : "profile"}`}>
+              <Icon size={17} strokeWidth={1.8} /><span>{label}</span>
+              {href === "/" && <span className="nav-pulse" />}
+            </Link>
+          ))}
+        </nav>
+        <div className="sidebar-label drafts-label">Your drafts</div>
+        <DraftNav onNavigate={() => setMobileOpen(false)} />
+        <div className="sidebar-footer">
+          <div className="help-card">
+            <div className="help-icon"><Lightbulb size={15} /></div>
+            <div><strong>Need a second pair of eyes?</strong><span>Review your profile match</span></div>
+          </div>
+          <Link href="/profile" className="profile-mini" data-testid="link-sidebar-profile">
+            <div className="profile-mini-avatar">RS</div>
+            <div><strong>Radian Systems</strong><span>Company settings</span></div>
+            <Settings2 size={15} />
+          </Link>
+        </div>
+      </aside>
+      {mobileOpen && <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Close navigation" data-testid="button-scrim" />}
+      <main className="main-area">
+        <header className="topbar">
+          <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open menu" data-testid="button-open-menu"><Menu size={21} /></button>
+          <div className="breadcrumb">
+            <span>Grantline</span><ChevronRight size={14} /><strong>{isHome ? "Discover" : location.startsWith("/opportunities") ? "Opportunity" : location.startsWith("/drafts") ? "Proposal draft" : "Company profile"}</strong>
+          </div>
+          <div className="topbar-actions">
+            <div className="status-dot"><span />{health?.status ? "Federal index connected" : "Connecting to federal index"}</div>
+            <button className="icon-button" aria-label="Open help" onClick={() => window.alert("Grantline support is available through your workspace administrator.")} data-testid="button-help"><BookOpen size={18} /></button>
+            <div className="top-avatar">RS</div>
+          </div>
+        </header>
+        <div className="page-content">{children}</div>
+      </main>
+    </div>
+  );
+}
+
+function DraftNav({ onNavigate }: { onNavigate: () => void }) {
+  const { data: drafts, isLoading } = useListDrafts();
+  const list = (drafts as Draft[] | undefined) ?? [];
+  if (isLoading) return <div className="draft-nav-loading"><span /><span /></div>;
+  if (!list.length) return <div className="draft-empty-nav">Your saved drafts will appear here.</div>;
+  return (
+    <div className="draft-nav-list">
+      {list.slice(0, 3).map((draft) => (
+        <Link href={`/drafts/${draft.id}`} key={draft.id} onClick={onNavigate} className="draft-nav-item" data-testid={`link-draft-${draft.id}`}>
+          <FilePenLine size={15} /><span>{draft.opportunityTitle}</span><ChevronRight size={13} />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function PageIntro({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
+  return (
+    <div className="page-intro">
+      <div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1>{children}</div>
+    </div>
+  );
+}
+
+function ScorePill({ score }: { score: number }) {
+  const tone = score >= 85 ? "score-high" : score >= 70 ? "score-mid" : "score-low";
+  return <span className={`score-pill ${tone}`}><span className="score-dot" />{score}% match</span>;
+}
+
+function OpportunityCard({ opportunity }: { opportunity: Opportunity }) {
+  return (
+    <Link href={`/opportunities/${opportunity.id}`} className="opportunity-card" data-testid={`card-opportunity-${opportunity.id}`}>
+      <div className="opportunity-card-top">
+        <span className={`agency-badge ${agencyColors[opportunity.agency] ?? "agency-default"}`}>{opportunity.agency}</span>
+        <ScorePill score={opportunity.matchScore} />
+      </div>
+      <div className="opportunity-card-body">
+        <div className="topic-line">{opportunity.topic || "SBIR / STTR opportunity"}</div>
+        <h3>{opportunity.title}</h3>
+        <p>{opportunity.summary || "Explore the funding focus, eligibility notes, and proposal requirements for this opportunity."}</p>
+      </div>
+      <div className="opportunity-card-meta">
+        <div><span className="meta-label">Deadline</span><strong>{formatDate(opportunity.deadline)}</strong></div>
+        <div><span className="meta-label">Award ceiling</span><strong>{formatMoney(opportunity.awardCeiling)}</strong></div>
+        <ArrowUpRight size={17} className="card-arrow" />
+      </div>
+      <div className="tag-row">{(opportunity.tags ?? []).slice(0, 3).map((tag) => <span key={tag} className="tag">{tag}</span>)}</div>
+    </Link>
+  );
+}
+
+function SkeletonCards() {
+  return <div className="opportunity-grid">{[1, 2, 3, 4].map((item) => <div className="skeleton-card" key={item}><span /><i /><b /><em /><small /></div>)}</div>;
+}
+
+function Home() {
+  const [query, setQuery] = useState("");
+  const [agency, setAgency] = useState("");
+  const [status, setStatus] = useState("");
+  const [sort, setSort] = useState("match");
+  const [showFilters, setShowFilters] = useState(false);
+  const params = useMemo(() => ({ q: query || undefined, agency: agency || undefined, status: status || undefined, limit: 50 }), [query, agency, status]);
+  const { data, isLoading, isError, refetch } = useListOpportunities(params);
+  const { data: drafts } = useListDrafts();
+  const opportunities = useMemo(() => {
+    const items = [...(((data as Opportunity[] | undefined) ?? []))];
+    return items.sort((a, b) => sort === "deadline" ? new Date(a.deadline).getTime() - new Date(b.deadline).getTime() : b.matchScore - a.matchScore);
+  }, [data, sort]);
+  const draftList = (drafts as Draft[] | undefined) ?? [];
+
+  return (
+    <div className="home-page">
+      <PageIntro eyebrow="Funding intelligence" title="Find the work worth writing for.">
+        <p>Grantline watches the federal funding landscape and surfaces opportunities that fit your company’s actual edge.</p>
+      </PageIntro>
+      <section className="signal-banner">
+        <div className="signal-orbit"><Target size={21} /></div>
+        <div><strong>Your profile is doing the matching.</strong><span>Results are ranked against Radian Systems’ capabilities and keywords.</span></div>
+        <Link href="/profile" className="text-link" data-testid="link-improve-match">Improve your match <ArrowUpRight size={14} /></Link>
+      </section>
+      <section className="search-panel">
+        <div className="search-field"><Search size={18} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search topics, technologies, or agencies" data-testid="input-search-opportunities" />{query && <button className="clear-search" onClick={() => setQuery("")} aria-label="Clear search" data-testid="button-clear-search"><X size={14} /></button>}</div>
+        <button className={`filter-button ${showFilters || agency || status ? "filter-active" : ""}`} onClick={() => setShowFilters(!showFilters)} data-testid="button-toggle-filters"><Filter size={16} /> Filters {agency || status ? <span className="filter-count">1</span> : null}</button>
+        <div className="sort-field"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort opportunities" data-testid="select-sort-opportunities"><option value="match">Best match</option><option value="deadline">Closing soon</option></select><ChevronDown size={14} /></div>
+      </section>
+      {showFilters && <div className="filter-drawer">
+        <label>Agency<select value={agency} onChange={(event) => setAgency(event.target.value)} data-testid="select-filter-agency"><option value="">All agencies</option><option value="NIH">NIH</option><option value="DARPA">DARPA</option><option value="NASA">NASA</option><option value="DOE">DOE</option><option value="NSF">NSF</option></select></label>
+        <label>Opportunity type<select value={status} onChange={(event) => setStatus(event.target.value)} data-testid="select-filter-status"><option value="">All statuses</option><option value="open">Open now</option><option value="upcoming">Upcoming</option></select></label>
+        {(agency || status) && <button className="clear-filters" onClick={() => { setAgency(""); setStatus(""); }} data-testid="button-clear-filters">Clear filters</button>}
+      </div>}
+      <div className="results-heading"><div><span className="eyebrow">Recommended for you</span><h2>{isLoading ? "Scanning the landscape…" : `${opportunities.length} opportunities in view`}</h2></div><div className="results-note"><span className="tiny-green-dot" /> Updated from federal sources</div></div>
+      {isLoading ? <SkeletonCards /> : isError ? <ErrorState onRetry={() => refetch()} /> : opportunities.length ? <div className="opportunity-grid">{opportunities.map((opportunity) => <OpportunityCard opportunity={opportunity} key={opportunity.id} />)}</div> : <EmptyOpportunities query={query} onReset={() => setQuery("")} />}
+      <section className="drafts-strip">
+        <div className="strip-title"><div><span className="eyebrow">In progress</span><h2>Keep the thinking moving</h2></div><Link href="/profile" className="text-link" data-testid="link-view-profile">Company profile <ArrowUpRight size={14} /></Link></div>
+        {draftList.length ? <div className="draft-cards">{draftList.slice(0, 2).map((draft) => <DraftCard draft={draft} key={draft.id} />)}</div> : <div className="draft-empty-card"><div className="empty-doodle"><FilePenLine size={20} /></div><div><strong>No proposal drafts yet</strong><span>Open an opportunity to start with a pre-filled outline.</span></div></div>}
+      </section>
+    </div>
+  );
+}
+
+function DraftCard({ draft }: { draft: Draft }) {
+  const completion = draft.sections?.length ? Math.round(draft.sections.reduce((sum, section) => sum + section.completion, 0) / draft.sections.length) : 0;
+  return <Link href={`/drafts/${draft.id}`} className="draft-card" data-testid={`card-draft-${draft.id}`}><div className="draft-card-icon"><FilePenLine size={17} /></div><div className="draft-card-copy"><strong>{draft.opportunityTitle}</strong><span>Edited {formatDate(draft.updatedAt)}</span></div><div className="draft-progress"><div className="progress-track"><span style={{ width: `${completion}%` }} /></div><strong>{completion}%</strong></div><ChevronRight size={16} /></Link>;
+}
+
+function EmptyOpportunities({ query, onReset }: { query: string; onReset: () => void }) {
+  return <div className="empty-state"><div className="empty-symbol"><Search size={24} /></div><h3>No opportunities in this orbit</h3><p>{query ? `Nothing matched “${query}”. Try a broader technology or agency.` : "There are no open opportunities to show right now."}</p>{query && <button className="secondary-button" onClick={onReset} data-testid="button-reset-search">Reset search</button>}</div>;
+}
+
+function ErrorState({ onRetry }: { onRetry: () => void }) {
+  return <div className="error-state"><div className="empty-symbol"><Globe2 size={24} /></div><h3>We lost the signal</h3><p>Funding data could not be loaded. Your workspace is safe — try reconnecting.</p><button className="secondary-button" onClick={onRetry} data-testid="button-retry-opportunities">Try again</button></div>;
+}
+
+function OpportunityDetail() {
+  const { id = "" } = useParams<{ id: string }>();
+  const [, setLocation] = useLocation();
+  const { data, isLoading, isError, refetch } = useGetOpportunity(id, { query: { enabled: Boolean(id), queryKey: getGetOpportunityQueryKey(id) } });
+  const { data: drafts } = useListDrafts();
+  const createDraft = useCreateDraft();
+  const opportunity = data as Opportunity | undefined;
+  const existing = ((drafts as Draft[] | undefined) ?? []).find((draft) => draft.opportunityId === id);
+  const beginDraft = () => {
+    if (existing) { setLocation(`/drafts/${existing.id}`); return; }
+    createDraft.mutate({ data: { opportunityId: id } }, { onSuccess: (draft) => setLocation(`/drafts/${draft.id}`) });
+  };
+  if (isLoading) return <DetailLoading />;
+  if (isError || !opportunity) return <div className="detail-wrap"><ErrorState onRetry={() => refetch()} /></div>;
+  return <div className="detail-wrap">
+    <Link href="/" className="back-link" data-testid="link-back-discover"><ArrowLeft size={15} /> Back to discover</Link>
+    <div className="detail-layout">
+      <article className="detail-main">
+        <div className="detail-kicker"><span className={`agency-badge ${agencyColors[opportunity.agency] ?? "agency-default"}`}>{opportunity.agency}</span><span className="phase-label">{opportunity.phase || "SBIR Phase I"}</span><ScorePill score={opportunity.matchScore} /></div>
+        <div className="topic-line">{opportunity.topic}</div>
+        <h1>{opportunity.title}</h1>
+        <p className="detail-summary">{opportunity.summary}</p>
+        <div className="detail-actions"><button className="primary-button" onClick={beginDraft} disabled={createDraft.isPending} data-testid="button-start-draft">{createDraft.isPending ? "Preparing outline…" : existing ? "Continue proposal draft" : "Start proposal draft"}<ArrowUpRight size={17} /></button><a className="secondary-button" href={opportunity.url} target="_blank" rel="noreferrer" data-testid="link-view-source">View official notice <Globe2 size={16} /></a></div>
+        {createDraft.isError && <div className="inline-error">We couldn’t create that draft. Please try again.</div>}
+        <div className="detail-rule" />
+        <section className="detail-section"><div className="section-heading"><span className="section-number">01</span><div><span className="eyebrow">The opportunity</span><h2>What this program is looking for</h2></div></div><p>{opportunity.summary || "Review the official notice for the complete technical scope, eligibility requirements, and submission instructions."}</p></section>
+        <section className="detail-section"><div className="section-heading"><span className="section-number">02</span><div><span className="eyebrow">Fit signals</span><h2>Why this rose to the top</h2></div></div><div className="fit-signals">{(opportunity.tags ?? []).map((tag) => <div className="fit-signal" key={tag}><CheckCircle2 size={16} /><span>{tag}</span></div>)}</div></section>
+      </article>
+      <aside className="detail-aside">
+        <div className="aside-card match-card"><div className="aside-card-top"><span className="eyebrow">Profile match</span><Sparkles size={17} /></div><div className="score-orbit"><strong>{opportunity.matchScore}</strong><span>/ 100</span></div><p>Strong alignment with your company profile and stated capabilities.</p><Link href="/profile" className="text-link" data-testid="link-review-profile">Review profile <ArrowUpRight size={14} /></Link></div>
+        <div className="aside-card"><span className="eyebrow">At a glance</span><div className="glance-list"><div><span>Submission deadline</span><strong>{formatDate(opportunity.deadline)}</strong></div><div><span>Award ceiling</span><strong>{formatMoney(opportunity.awardCeiling)}</strong></div><div><span>Program phase</span><strong>{opportunity.phase || "Not specified"}</strong></div></div></div>
+        <div className="aside-card tags-card"><span className="eyebrow">Focus areas</span><div className="tag-row">{(opportunity.tags ?? []).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div></div>
+      </aside>
+    </div>
+  </div>;
+}
+
+function DetailLoading() {
+  return <div className="detail-wrap"><div className="skeleton-detail"><span /><i /><b /><em /><small /><small /></div></div>;
+}
+
+function DraftEditor() {
+  const { id = "" } = useParams<{ id: string }>();
+  const { data, isLoading, isError, refetch } = useListDrafts();
+  const updateDraft = useUpdateDraft();
+  const [activeSection, setActiveSection] = useState("");
+  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
+  const drafts = (data as Draft[] | undefined) ?? [];
+  const draft = drafts.find((item) => item.id === id);
+  const sections = draft?.sections ?? [];
+  const active = sections.find((section) => section.id === (activeSection || sections[0]?.id));
+  const currentValue = active ? draftValues[active.id] ?? active.content : "";
+  const completion = sections.length ? Math.round(sections.reduce((sum, section) => sum + section.completion, 0) / sections.length) : 0;
+  const updateContent = (value: string) => { if (active) setDraftValues((values) => ({ ...values, [active.id]: value })); };
+  const saveSection = () => {
+    if (!draft || !active) return;
+    const updatedSections = sections.map((section) => section.id === active.id ? { ...section, content: currentValue, completion: currentValue.trim().length ? Math.max(section.completion, 72) : 0 } : section);
+    updateDraft.mutate({ id: draft.id, data: { sections: updatedSections } });
+  };
+  const exportDraft = () => {
+    if (!draft) return;
+    const text = sections.map((section) => `${section.label}\n\n${draftValues[section.id] ?? section.content ?? "Not started"}\n`).join("\n");
+    const blob = new Blob([`${draft.opportunityTitle}\n\n${text}`], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `${draft.opportunityTitle.slice(0, 36).replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-draft.txt`; anchor.click(); URL.revokeObjectURL(url);
+  };
+  if (isLoading) return <div className="editor-wrap"><div className="skeleton-editor"><span /><i /><b /><em /></div></div>;
+  if (isError || !draft) return <div className="editor-wrap"><ErrorState onRetry={() => refetch()} /></div>;
+  return <div className="editor-wrap">
+    <div className="editor-header"><div><Link href={`/opportunities/${draft.opportunityId}`} className="back-link" data-testid="link-back-opportunity"><ArrowLeft size={15} /> Opportunity</Link><div className="eyebrow">Proposal draft</div><h1>{draft.opportunityTitle}</h1><p>Build a clear case, one section at a time. Your edits stay in this workspace.</p></div><div className="editor-actions"><span className="save-status">{updateDraft.isPending ? "Saving…" : updateDraft.isSuccess ? "Saved just now" : "Autosave ready"}</span><button className="secondary-button" onClick={exportDraft} data-testid="button-export-draft"><Download size={16} /> Export draft</button></div></div>
+    <div className="editor-grid">
+      <aside className="section-sidebar"><div className="outline-title"><span className="eyebrow">Draft outline</span><strong>{completion}% complete</strong></div><div className="overall-progress"><span style={{ width: `${completion}%` }} /></div><div className="section-list">{sections.map((section, index) => <button key={section.id} className={`section-item ${(active?.id === section.id) ? "section-item-active" : ""}`} onClick={() => { setActiveSection(section.id); }} data-testid={`button-section-${section.id}`}><span className={`section-index ${section.completion >= 100 ? "section-done" : ""}`}>{section.completion >= 100 ? <Check size={13} /> : String(index + 1).padStart(2, "0")}</span><span className="section-label">{section.label}<small>{section.completion === 0 ? "Not started" : `${section.completion}% drafted`}</small></span><ChevronRight size={14} /></button>)}</div><div className="editor-tip"><Lightbulb size={16} /><span><strong>Writing cue</strong>Start with the specific problem your technology makes possible to solve.</span></div></aside>
+      <section className="writing-pane">{active ? <><div className="writing-heading"><div><span className="section-index large-index">{String(sections.indexOf(active) + 1).padStart(2, "0")}</span><div><div className="eyebrow">Current section</div><h2>{active.label}</h2></div></div><span className="completion-badge">{active.completion}% complete</span></div><div className="writing-card"><div className="writing-toolbar"><span>Proposal language</span><span className="toolbar-hint">Be specific. Plain language wins reviewers.</span></div><textarea value={currentValue} onChange={(event) => updateContent(event.target.value)} onBlur={saveSection} placeholder="Begin drafting this section…" data-testid={`textarea-section-${active.id}`} /><div className="writing-footer"><span>{currentValue.length} characters</span><button className="primary-button small-button" onClick={saveSection} disabled={updateDraft.isPending} data-testid="button-save-section">{updateDraft.isPending ? "Saving…" : "Save section"}<Check size={15} /></button></div></div><div className="next-section-card"><div><span className="eyebrow">Next up</span><strong>{sections[sections.indexOf(active) + 1]?.label || "Final review"}</strong></div><button className="icon-button" onClick={() => { const next = sections[sections.indexOf(active) + 1]; if (next) setActiveSection(next.id); }} aria-label="Go to next section" data-testid="button-next-section"><ChevronRight size={18} /></button></div></> : <div className="empty-state"><div className="empty-symbol"><ClipboardList size={24} /></div><h3>Your outline is waiting</h3><p>This draft does not have any sections yet.</p></div>}</section>
+    </div>
+  </div>;
+}
+
+function Profile() {
+  const { data, isLoading, isError, refetch } = useGetCompanyProfile();
+  const saveProfile = useSaveCompanyProfile();
+  const [form, setForm] = useState({ companyName: "", mission: "", capabilities: "", keywords: "", state: "" });
+  const [initialized, setInitialized] = useState(false);
+  useEffect(() => {
+    if (data && !initialized) {
+      setForm(data as typeof form);
+      setInitialized(true);
+    }
+  }, [data, initialized]);
+  const update = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }));
+  const submit = () => saveProfile.mutate({ data: form });
+  if (isLoading) return <div className="profile-wrap"><div className="skeleton-profile"><span /><i /><b /><em /><small /></div></div>;
+  if (isError) return <div className="profile-wrap"><ErrorState onRetry={() => refetch()} /></div>;
+  return <div className="profile-wrap">
+    <PageIntro eyebrow="Company profile" title="Make your advantage legible."><p>This is the source of truth behind every match. Keep it focused, current, and unmistakably yours.</p></PageIntro>
+    <div className="profile-layout"><section className="profile-form-card"><div className="profile-form-head"><div className="profile-seal">{initials(form.companyName)}</div><div><span className="eyebrow">Your company</span><h2>Tell the right story</h2></div><span className="profile-saved">{saveProfile.isSuccess ? <><CheckCircle2 size={15} /> Saved</> : "Private to your workspace"}</span></div><div className="form-grid"><label className="full-field">Company name<input value={form.companyName} onChange={(event) => update("companyName", event.target.value)} placeholder="e.g. Radian Systems" data-testid="input-company-name" /></label><label>State<select value={form.state} onChange={(event) => update("state", event.target.value)} data-testid="select-company-state"><option value="">Select state</option>{["CA", "CO", "MA", "MD", "NY", "TX", "VA", "WA"].map((state) => <option key={state} value={state}>{state}</option>)}</select></label><label className="full-field">Mission statement<textarea value={form.mission} onChange={(event) => update("mission", event.target.value)} placeholder="What important problem does your company exist to solve?" data-testid="textarea-company-mission" /><small>A crisp sentence helps reviewers understand your point of view.</small></label><label className="full-field">Capabilities<textarea value={form.capabilities} onChange={(event) => update("capabilities", event.target.value)} placeholder="Describe your technical capabilities, methods, and proof points." data-testid="textarea-company-capabilities" /><small>Use concrete nouns: sensors, materials, models, facilities, patents.</small></label><label className="full-field">Keywords<textarea value={form.keywords} onChange={(event) => update("keywords", event.target.value)} placeholder="e.g. edge AI, remote sensing, resilient infrastructure" data-testid="textarea-company-keywords" /><small>Separate terms with commas. These tune your opportunity matches.</small></label></div><div className="profile-form-footer"><span>{saveProfile.isError ? "Could not save. Check your connection and try again." : saveProfile.isPending ? "Saving profile…" : "Changes are saved only when you choose Save profile."}</span><button className="primary-button" onClick={submit} disabled={saveProfile.isPending} data-testid="button-save-profile">{saveProfile.isPending ? "Saving…" : "Save profile"}<Check size={16} /></button></div></section><aside className="profile-aside"><div className="profile-preview"><div className="eyebrow">How you show up</div><div className="preview-header"><div className="preview-avatar">{initials(form.companyName)}</div><div><strong>{form.companyName || "Your company"}</strong><span>{form.state || "State not set"}</span></div></div><div className="preview-mission">{form.mission || "Your mission statement will appear here."}</div><div className="preview-line" /><span className="eyebrow">Matching keywords</span><div className="tag-row">{form.keywords ? form.keywords.split(",").map((keyword) => keyword.trim()).filter(Boolean).slice(0, 5).map((keyword) => <span className="tag" key={keyword}>{keyword}</span>) : <span className="preview-muted">Add a few technical terms</span>}</div></div><div className="profile-note"><Sparkles size={17} /><div><strong>One thoughtful update goes far.</strong><span>Grantline uses your profile to rank opportunities — it never submits anything on your behalf.</span></div></div></aside></div>
+  </div>;
+}
+
+function RoutedErrorBoundary({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
+}
+
+function Router() {
+  return <RoutedErrorBoundary><Shell><Switch><Route path="/" component={Home} /><Route path="/opportunities/:id" component={OpportunityDetail} /><Route path="/drafts/:id" component={DraftEditor} /><Route path="/profile" component={Profile} /><Route component={NotFound} /></Switch></Shell></RoutedErrorBoundary>;
+}
+
+function App() {
+  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}><Router /></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>;
+}
+
+export default App;
