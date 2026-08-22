@@ -161,12 +161,13 @@ components:
         - status
     Opportunity:
       type: object
-      required: [id, agency, topic, title, phase, deadline, awardCeiling, matchScore, tags, summary, url]
+      required: [id, agency, topic, title, companyName, phase, deadline, awardCeiling, matchScore, tags, summary, url]
       properties:
         id: { type: string }
         agency: { type: string }
         topic: { type: string }
         title: { type: string }
+        companyName: { type: string }
         phase: { type: string }
         deadline: { type: string }
         awardCeiling: { type: number }
