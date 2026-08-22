@@ -1,12 +1,16 @@
 import { Router, type IRouter } from "express";
 import {
   CreateDraftBody,
+  GenerateTtaSectionBody,
+  GenerateTtaSectionParams,
+  GenerateTtaSectionResponse,
   GetOpportunityParams,
   ListOpportunitiesQueryParams,
   SaveCompanyProfileBody,
   UpdateDraftBody,
   UpdateDraftParams,
 } from "@workspace/api-zod";
+import { anthropic } from "@workspace/integrations-anthropic-ai";
 
 const router: IRouter = Router();
 
@@ -160,6 +164,62 @@ router.patch("/drafts/:id", (req, res) => {
   draft.updatedAt = new Date().toISOString();
   draft.status = sections.every((section) => section.completion >= 100) ? "Ready for review" : "In progress";
   return res.json(draft);
+});
+
+router.post("/drafts/:id/generate", async (req, res) => {
+  const { id } = GenerateTtaSectionParams.parse(req.params);
+  const { sectionId } = GenerateTtaSectionBody.parse(req.body);
+  const draft = drafts.find((item) => item.id === id);
+  if (!draft) return res.status(404).json({ error: "Draft not found" });
+
+  const section = draft.sections.find((item) => item.id === sectionId);
+  if (!section) return res.status(404).json({ error: "TTA section not found" });
+
+  const award = opportunities.find((item) => item.id === draft.opportunityId);
+  if (!award) return res.status(404).json({ error: "Source award not found" });
+
+  try {
+    const response = await anthropic.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 8192,
+      system: `You help prepare an internal, review-ready draft for a Department of War SBIR/STTR Accelerated Research for Transition (ART) Technology Transition Agreement (TTA). Write only the requested section in clear professional prose. Use only the provided facts. Never invent contract numbers, funding, names, readiness levels, performance claims, acquisition commitments, or approvals. If a needed detail is missing, use a concise bracketed placeholder such as [Confirm sponsoring program] or [Insert verified Phase II contract number]. Do not state that the TTA is approved, binding, or ready to submit. This is an internal drafting aid, not legal, contracting, or program approval.`,
+      messages: [{
+        role: "user",
+        content: `Source award:
+- Awardee: ${award.companyName}
+- Agency: ${award.agency}
+- Topic: ${award.topic}
+- Technology: ${award.title}
+- Phase: ${award.phase}
+- Award date: ${award.deadline}
+- Amount: $${award.awardCeiling}
+- Summary: ${award.summary}
+- Focus areas: ${award.tags.join(", ")}
+
+Applicant/company profile:
+- Company: ${profile.companyName}
+- State: ${profile.state}
+- Mission: ${profile.mission}
+- Capabilities: ${profile.capabilities}
+- Keywords: ${profile.keywords}
+
+Requested TTA section: ${section.label}
+Section planning cue: ${section.content}
+
+Write a first-draft replacement for this TTA section. Include only the section body, no title, no preamble, and no markdown.`
+      }],
+    });
+    const content = response.content
+      .filter((block) => block.type === "text")
+      .map((block) => block.text)
+      .join("\n")
+      .trim();
+    if (!content) return res.status(502).json({ error: "The drafting service returned no text" });
+    return res.json(GenerateTtaSectionResponse.parse({ content }));
+  } catch (error) {
+    req.log.error({ err: error, draftId: id, sectionId }, "TTA generation failed");
+    return res.status(502).json({ error: "Unable to generate TTA draft language" });
+  }
 });
 
 export default router;

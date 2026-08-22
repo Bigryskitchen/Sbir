@@ -11,6 +11,7 @@ export interface Opportunity {
   agency: string;
   topic: string;
   title: string;
+  companyName: string;
   phase: string;
   deadline: string;
   awardCeiling: number;

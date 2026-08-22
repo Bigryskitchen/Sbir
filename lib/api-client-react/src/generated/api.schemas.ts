@@ -14,6 +14,7 @@ export interface Opportunity {
   agency: string;
   topic: string;
   title: string;
+  companyName: string;
   phase: string;
   deadline: string;
   awardCeiling: number;
@@ -62,6 +63,14 @@ export interface ProposalDraftInput {
 
 export interface ProposalDraftUpdate {
   sections: DraftSection[];
+}
+
+export interface TtaGenerationInput {
+  sectionId: string;
+}
+
+export interface TtaGenerationResult {
+  content: string;
 }
 
 export type ListOpportunitiesParams = {

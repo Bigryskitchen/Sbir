@@ -37,6 +37,7 @@ export const ListOpportunitiesResponseItem = zod.object({
   "agency": zod.string(),
   "topic": zod.string(),
   "title": zod.string(),
+  "companyName": zod.string(),
   "phase": zod.string(),
   "deadline": zod.string(),
   "awardCeiling": zod.number(),
@@ -61,6 +62,7 @@ export const GetOpportunityResponse = zod.object({
   "agency": zod.string(),
   "topic": zod.string(),
   "title": zod.string(),
+  "companyName": zod.string(),
   "phase": zod.string(),
   "deadline": zod.string(),
   "awardCeiling": zod.number(),
@@ -173,6 +175,22 @@ export const UpdateDraftResponse = zod.object({
   "content": zod.string(),
   "completion": zod.number()
 }))
+})
+
+
+/**
+ * @summary Generate a review-ready TTA section draft
+ */
+export const GenerateTtaSectionParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GenerateTtaSectionBody = zod.object({
+  "sectionId": zod.string()
+})
+
+export const GenerateTtaSectionResponse = zod.object({
+  "content": zod.string()
 })
 
 

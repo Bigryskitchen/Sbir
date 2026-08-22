@@ -27,6 +27,7 @@ import {
 import {
   getGetOpportunityQueryKey,
   useCreateDraft,
+  useGenerateTtaSection,
   useGetCompanyProfile,
   useGetOpportunity,
   useHealthCheck,
@@ -49,6 +50,7 @@ type Opportunity = {
   agency: string;
   topic: string;
   title: string;
+  companyName: string;
   phase: string;
   deadline: string;
   awardCeiling: number;
@@ -206,13 +208,13 @@ function OpportunityCard({ opportunity }: { opportunity: Opportunity }) {
         <ScorePill score={opportunity.matchScore} />
       </div>
       <div className="opportunity-card-body">
-        <div className="topic-line">{opportunity.topic || "SBIR / STTR opportunity"}</div>
+        <div className="topic-line">{opportunity.companyName} · {opportunity.topic || "SBIR / STTR award"}</div>
         <h3>{opportunity.title}</h3>
-        <p>{opportunity.summary || "Explore the funding focus, eligibility notes, and proposal requirements for this opportunity."}</p>
+        <p>{opportunity.summary || "Review this awarded technology as a possible Phase II continuation and transition candidate."}</p>
       </div>
       <div className="opportunity-card-meta">
-        <div><span className="meta-label">Deadline</span><strong>{formatDate(opportunity.deadline)}</strong></div>
-        <div><span className="meta-label">Award ceiling</span><strong>{formatMoney(opportunity.awardCeiling)}</strong></div>
+        <div><span className="meta-label">Award date</span><strong>{formatDate(opportunity.deadline)}</strong></div>
+        <div><span className="meta-label">Award amount</span><strong>{formatMoney(opportunity.awardCeiling)}</strong></div>
         <ArrowUpRight size={17} className="card-arrow" />
       </div>
       <div className="tag-row">{(opportunity.tags ?? []).slice(0, 3).map((tag) => <span key={tag} className="tag">{tag}</span>)}</div>
@@ -241,8 +243,8 @@ function Home() {
 
   return (
     <div className="home-page">
-      <PageIntro eyebrow="Funding intelligence" title="Find the work worth writing for.">
-        <p>Explore a curated SBIR/STTR workspace and surface opportunities that fit your company’s actual edge.</p>
+      <PageIntro eyebrow="Award intelligence" title="Find a proven solution to take forward.">
+        <p>Search awarded SBIR/STTR technologies by company, solution, agency, or topic, then build a Phase II continuation TTA around the transition path.</p>
       </PageIntro>
       <section className="signal-banner">
         <div className="signal-orbit"><Target size={21} /></div>
@@ -250,20 +252,20 @@ function Home() {
         <Link href="/profile" className="text-link" data-testid="link-improve-match">Improve your match <ArrowUpRight size={14} /></Link>
       </section>
       <section className="search-panel">
-        <div className="search-field"><Search size={18} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search topics, technologies, or agencies" data-testid="input-search-opportunities" />{query && <button className="clear-search" onClick={() => setQuery("")} aria-label="Clear search" data-testid="button-clear-search"><X size={14} /></button>}</div>
+        <div className="search-field"><Search size={18} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search awardee company or solution" data-testid="input-search-opportunities" />{query && <button className="clear-search" onClick={() => setQuery("")} aria-label="Clear search" data-testid="button-clear-search"><X size={14} /></button>}</div>
         <button className={`filter-button ${showFilters || agency || status ? "filter-active" : ""}`} onClick={() => setShowFilters(!showFilters)} data-testid="button-toggle-filters"><Filter size={16} /> Filters {agency || status ? <span className="filter-count">1</span> : null}</button>
-        <div className="sort-field"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort opportunities" data-testid="select-sort-opportunities"><option value="match">Best match</option><option value="deadline">Closing soon</option></select><ChevronDown size={14} /></div>
+        <div className="sort-field"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort awards" data-testid="select-sort-opportunities"><option value="match">Best match</option><option value="deadline">Most recent</option></select><ChevronDown size={14} /></div>
       </section>
       {showFilters && <div className="filter-drawer">
         <label>Agency<select value={agency} onChange={(event) => setAgency(event.target.value)} data-testid="select-filter-agency"><option value="">All agencies</option><option value="NIH">NIH</option><option value="DARPA">DARPA</option><option value="NASA">NASA</option><option value="DOE">DOE</option><option value="NSF">NSF</option></select></label>
-        <label>Opportunity type<select value={status} onChange={(event) => setStatus(event.target.value)} data-testid="select-filter-status"><option value="">All statuses</option><option value="open">Open now</option><option value="upcoming">Upcoming</option></select></label>
+        <label>Award status<select value={status} onChange={(event) => setStatus(event.target.value)} data-testid="select-filter-status"><option value="">All statuses</option><option value="awarded">Awarded</option></select></label>
         {(agency || status) && <button className="clear-filters" onClick={() => { setAgency(""); setStatus(""); }} data-testid="button-clear-filters">Clear filters</button>}
       </div>}
-      <div className="results-heading"><div><span className="eyebrow">Recommended for you</span><h2>{isLoading ? "Scanning the landscape…" : `${opportunities.length} opportunities in view`}</h2></div><div className="results-note"><span className="tiny-green-dot" /> Curated starter opportunity index</div></div>
+      <div className="results-heading"><div><span className="eyebrow">Matching SBIR/STTR awards</span><h2>{isLoading ? "Searching awards…" : `${opportunities.length} awards in view`}</h2></div><div className="results-note"><span className="tiny-green-dot" /> Starter award index — live SBIR.gov sync next</div></div>
       {isLoading ? <SkeletonCards /> : isError ? <ErrorState onRetry={() => refetch()} /> : opportunities.length ? <div className="opportunity-grid">{opportunities.map((opportunity) => <OpportunityCard opportunity={opportunity} key={opportunity.id} />)}</div> : <EmptyOpportunities query={query} onReset={() => setQuery("")} />}
       <section className="drafts-strip">
         <div className="strip-title"><div><span className="eyebrow">In progress</span><h2>Keep the thinking moving</h2></div><Link href="/profile" className="text-link" data-testid="link-view-profile">Company profile <ArrowUpRight size={14} /></Link></div>
-        {draftList.length ? <div className="draft-cards">{draftList.slice(0, 2).map((draft) => <DraftCard draft={draft} key={draft.id} />)}</div> : <div className="draft-empty-card"><div className="empty-doodle"><FilePenLine size={20} /></div><div><strong>No proposal drafts yet</strong><span>Open an opportunity to start with a pre-filled outline.</span></div></div>}
+        {draftList.length ? <div className="draft-cards">{draftList.slice(0, 2).map((draft) => <DraftCard draft={draft} key={draft.id} />)}</div> : <div className="draft-empty-card"><div className="empty-doodle"><FilePenLine size={20} /></div><div><strong>No TTA drafts yet</strong><span>Open an award to start with a pre-filled Technology Transition Agreement.</span></div></div>}
       </section>
     </div>
   );
@@ -275,7 +277,7 @@ function DraftCard({ draft }: { draft: Draft }) {
 }
 
 function EmptyOpportunities({ query, onReset }: { query: string; onReset: () => void }) {
-  return <div className="empty-state"><div className="empty-symbol"><Search size={24} /></div><h3>No opportunities in this orbit</h3><p>{query ? `Nothing matched “${query}”. Try a broader technology or agency.` : "There are no open opportunities to show right now."}</p>{query && <button className="secondary-button" onClick={onReset} data-testid="button-reset-search">Reset search</button>}</div>;
+  return <div className="empty-state"><div className="empty-symbol"><Search size={24} /></div><h3>No awards in this orbit</h3><p>{query ? `Nothing matched “${query}”. Try a broader company name, solution, or agency.` : "There are no awards to show right now."}</p>{query && <button className="secondary-button" onClick={onReset} data-testid="button-reset-search">Reset search</button>}</div>;
 }
 
 function ErrorState({ onRetry }: { onRetry: () => void }) {
@@ -300,14 +302,15 @@ function OpportunityDetail() {
     <Link href="/" className="back-link" data-testid="link-back-discover"><ArrowLeft size={15} /> Back to discover</Link>
     <div className="detail-layout">
       <article className="detail-main">
-        <div className="detail-kicker"><span className={`agency-badge ${agencyColors[opportunity.agency] ?? "agency-default"}`}>{opportunity.agency}</span><span className="phase-label">{opportunity.phase || "SBIR Phase I"}</span><ScorePill score={opportunity.matchScore} /></div>
+        <div className="detail-kicker"><span className={`agency-badge ${agencyColors[opportunity.agency] ?? "agency-default"}`}>{opportunity.agency}</span><span className="phase-label">{opportunity.phase || "SBIR Phase II"}</span><ScorePill score={opportunity.matchScore} /></div>
         <div className="topic-line">{opportunity.topic}</div>
         <h1>{opportunity.title}</h1>
+        <p className="detail-summary"><strong>Awardee: {opportunity.companyName}</strong></p>
         <p className="detail-summary">{opportunity.summary}</p>
-        <div className="detail-actions"><button className="primary-button" onClick={beginDraft} disabled={createDraft.isPending} data-testid="button-start-draft">{createDraft.isPending ? "Preparing outline…" : existing ? "Continue proposal draft" : "Start proposal draft"}<ArrowUpRight size={17} /></button><a className="secondary-button" href={opportunity.url} target="_blank" rel="noreferrer" data-testid="link-view-source">View official notice <Globe2 size={16} /></a></div>
+        <div className="detail-actions"><button className="primary-button" onClick={beginDraft} disabled={createDraft.isPending} data-testid="button-start-draft">{createDraft.isPending ? "Preparing TTA…" : existing ? "Continue TTA draft" : "Start TTA draft"}<ArrowUpRight size={17} /></button><a className="secondary-button" href={opportunity.url} target="_blank" rel="noreferrer" data-testid="link-view-source">View SBIR.gov record <Globe2 size={16} /></a></div>
         {createDraft.isError && <div className="inline-error">We couldn’t create that draft. Please try again.</div>}
         <div className="detail-rule" />
-        <section className="detail-section"><div className="section-heading"><span className="section-number">01</span><div><span className="eyebrow">The opportunity</span><h2>What this program is looking for</h2></div></div><p>{opportunity.summary || "Review the official notice for the complete technical scope, eligibility requirements, and submission instructions."}</p></section>
+        <section className="detail-section"><div className="section-heading"><span className="section-number">01</span><div><span className="eyebrow">The award</span><h2>Technology transition starting point</h2></div></div><p>{opportunity.summary || "Review the SBIR.gov record and award history before preparing a continuation request."}</p></section>
         <section className="detail-section"><div className="section-heading"><span className="section-number">02</span><div><span className="eyebrow">Fit signals</span><h2>Why this rose to the top</h2></div></div><div className="fit-signals">{(opportunity.tags ?? []).map((tag) => <div className="fit-signal" key={tag}><CheckCircle2 size={16} /><span>{tag}</span></div>)}</div></section>
       </article>
       <aside className="detail-aside">
@@ -327,6 +330,7 @@ function DraftEditor() {
   const { id = "" } = useParams<{ id: string }>();
   const { data, isLoading, isError, refetch } = useListDrafts();
   const updateDraft = useUpdateDraft();
+  const generateTtaSection = useGenerateTtaSection();
   const [activeSection, setActiveSection] = useState("");
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
   const drafts = (data as Draft[] | undefined) ?? [];
@@ -341,6 +345,13 @@ function DraftEditor() {
     const updatedSections = sections.map((section) => section.id === active.id ? { ...section, content: currentValue, completion: currentValue.trim().length ? Math.max(section.completion, 72) : 0 } : section);
     updateDraft.mutate({ id: draft.id, data: { sections: updatedSections } });
   };
+  const generateSection = () => {
+    if (!draft || !active) return;
+    generateTtaSection.mutate(
+      { id: draft.id, data: { sectionId: active.id } },
+      { onSuccess: (result) => setDraftValues((values) => ({ ...values, [active.id]: result.content })) },
+    );
+  };
   const exportDraft = () => {
     if (!draft) return;
     const text = sections.map((section) => `${section.label}\n\n${draftValues[section.id] ?? section.content ?? "Not started"}\n`).join("\n");
@@ -351,10 +362,10 @@ function DraftEditor() {
   if (isLoading) return <div className="editor-wrap"><div className="skeleton-editor"><span /><i /><b /><em /></div></div>;
   if (isError || !draft) return <div className="editor-wrap"><ErrorState onRetry={() => refetch()} /></div>;
   return <div className="editor-wrap">
-    <div className="editor-header"><div><Link href={`/opportunities/${draft.opportunityId}`} className="back-link" data-testid="link-back-opportunity"><ArrowLeft size={15} /> Opportunity</Link><div className="eyebrow">Proposal draft</div><h1>{draft.opportunityTitle}</h1><p>Build a clear case, one section at a time. Your edits stay in this workspace.</p></div><div className="editor-actions"><span className="save-status">{updateDraft.isPending ? "Saving…" : updateDraft.isSuccess ? "Saved just now" : "Autosave ready"}</span><button className="secondary-button" onClick={exportDraft} data-testid="button-export-draft"><Download size={16} /> Export draft</button></div></div>
+        <div className="editor-header"><div><Link href={`/opportunities/${draft.opportunityId}`} className="back-link" data-testid="link-back-opportunity"><ArrowLeft size={15} /> Award</Link><div className="eyebrow">Technology Transition Agreement</div><h1>{draft.opportunityTitle}</h1><p>Use the May 2026 ART TTA structure to make the transition case, one section at a time.</p></div><div className="editor-actions"><span className="save-status">{updateDraft.isPending ? "Saving…" : updateDraft.isSuccess ? "Saved just now" : "Autosave ready"}</span><button className="secondary-button" onClick={exportDraft} data-testid="button-export-draft"><Download size={16} /> Export TTA draft</button></div></div>
     <div className="editor-grid">
       <aside className="section-sidebar"><div className="outline-title"><span className="eyebrow">Draft outline</span><strong>{completion}% complete</strong></div><div className="overall-progress"><span style={{ width: `${completion}%` }} /></div><div className="section-list">{sections.map((section, index) => <button key={section.id} className={`section-item ${(active?.id === section.id) ? "section-item-active" : ""}`} onClick={() => { setActiveSection(section.id); }} data-testid={`button-section-${section.id}`}><span className={`section-index ${section.completion >= 100 ? "section-done" : ""}`}>{section.completion >= 100 ? <Check size={13} /> : String(index + 1).padStart(2, "0")}</span><span className="section-label">{section.label}<small>{section.completion === 0 ? "Not started" : `${section.completion}% drafted`}</small></span><ChevronRight size={14} /></button>)}</div><div className="editor-tip"><Lightbulb size={16} /><span><strong>Writing cue</strong>Start with the specific problem your technology makes possible to solve.</span></div></aside>
-      <section className="writing-pane">{active ? <><div className="writing-heading"><div><span className="section-index large-index">{String(sections.indexOf(active) + 1).padStart(2, "0")}</span><div><div className="eyebrow">Current section</div><h2>{active.label}</h2></div></div><span className="completion-badge">{active.completion}% complete</span></div><div className="writing-card"><div className="writing-toolbar"><span>Proposal language</span><span className="toolbar-hint">Be specific. Plain language wins reviewers.</span></div><textarea value={currentValue} onChange={(event) => updateContent(event.target.value)} onBlur={saveSection} placeholder="Begin drafting this section…" data-testid={`textarea-section-${active.id}`} /><div className="writing-footer"><span>{currentValue.length} characters</span><button className="primary-button small-button" onClick={saveSection} disabled={updateDraft.isPending} data-testid="button-save-section">{updateDraft.isPending ? "Saving…" : "Save section"}<Check size={15} /></button></div></div><div className="next-section-card"><div><span className="eyebrow">Next up</span><strong>{sections[sections.indexOf(active) + 1]?.label || "Final review"}</strong></div><button className="icon-button" onClick={() => { const next = sections[sections.indexOf(active) + 1]; if (next) setActiveSection(next.id); }} aria-label="Go to next section" data-testid="button-next-section"><ChevronRight size={18} /></button></div></> : <div className="empty-state"><div className="empty-symbol"><ClipboardList size={24} /></div><h3>Your outline is waiting</h3><p>This draft does not have any sections yet.</p></div>}</section>
+      <section className="writing-pane">{active ? <><div className="writing-heading"><div><span className="section-index large-index">{String(sections.indexOf(active) + 1).padStart(2, "0")}</span><div><div className="eyebrow">Current TTA section</div><h2>{active.label}</h2></div></div><span className="completion-badge">{active.completion}% complete</span></div><div className="writing-card"><div className="writing-toolbar"><span>TTA working language</span><span className="toolbar-hint">Use verified facts. This draft does not replace required approvals.</span><button className="secondary-button" onClick={generateSection} disabled={generateTtaSection.isPending} data-testid="button-generate-tta-section"><Sparkles size={15} />{generateTtaSection.isPending ? "Drafting…" : "Generate draft"}</button></div>{generateTtaSection.isError && <div className="inline-error">The drafting assistant could not generate this section. Try again.</div>}<textarea value={currentValue} onChange={(event) => updateContent(event.target.value)} onBlur={saveSection} placeholder="Begin drafting this TTA section…" data-testid={`textarea-section-${active.id}`} /><div className="writing-footer"><span>{currentValue.length} characters</span><button className="primary-button small-button" onClick={saveSection} disabled={updateDraft.isPending} data-testid="button-save-section">{updateDraft.isPending ? "Saving…" : "Save section"}<Check size={15} /></button></div></div><div className="next-section-card"><div><span className="eyebrow">Next up</span><strong>{sections[sections.indexOf(active) + 1]?.label || "Final review"}</strong></div><button className="icon-button" onClick={() => { const next = sections[sections.indexOf(active) + 1]; if (next) setActiveSection(next.id); }} aria-label="Go to next section" data-testid="button-next-section"><ChevronRight size={18} /></button></div></> : <div className="empty-state"><div className="empty-symbol"><ClipboardList size={24} /></div><h3>Your TTA is waiting</h3><p>This draft does not have any sections yet.</p></div>}</section>
     </div>
   </div>;
 }

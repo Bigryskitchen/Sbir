@@ -27,7 +27,9 @@ import type {
   Opportunity,
   ProposalDraft,
   ProposalDraftInput,
-  ProposalDraftUpdate
+  ProposalDraftUpdate,
+  TtaGenerationInput,
+  TtaGenerationResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -662,5 +664,77 @@ export const useUpdateDraft = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateDraftMutationOptions(options));
+    }
+
+export const getGenerateTtaSectionUrl = (id: string,) => {
+
+
+
+
+  return `/api/drafts/${id}/generate`
+}
+
+/**
+ * @summary Generate a review-ready TTA section draft
+ */
+export const generateTtaSection = async (id: string,
+    ttaGenerationInput: TtaGenerationInput, options?: Parameters<typeof customFetch>[1]): Promise<TtaGenerationResult> => {
+
+  return customFetch<TtaGenerationResult>(getGenerateTtaSectionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(ttaGenerationInput)
+  }
+);}
+
+
+
+
+
+export const getGenerateTtaSectionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateTtaSection>>, TError,{id: string;data: BodyType<TtaGenerationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateTtaSection>>, TError,{id: string;data: BodyType<TtaGenerationInput>}, TContext> => {
+
+const mutationKey = ['generateTtaSection'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateTtaSection>>, {id: string;data: BodyType<TtaGenerationInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  generateTtaSection(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateTtaSectionMutationResult = NonNullable<Awaited<ReturnType<typeof generateTtaSection>>>
+    export type GenerateTtaSectionMutationBody = BodyType<TtaGenerationInput>
+    export type GenerateTtaSectionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate a review-ready TTA section draft
+ */
+export const useGenerateTtaSection = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateTtaSection>>, TError,{id: string;data: BodyType<TtaGenerationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateTtaSection>>,
+        TError,
+        {id: string;data: BodyType<TtaGenerationInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateTtaSectionMutationOptions(options));
     }
 

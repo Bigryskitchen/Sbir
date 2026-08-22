@@ -14,6 +14,8 @@ tags:
     description: SBIR/STTR funding opportunities
   - name: workspace
     description: Company profile and proposal workspace
+  - name: drafting
+    description: Assisted TTA drafting operations
 paths:
   /healthz:
     get:
@@ -150,6 +152,27 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProposalDraft" }
+  /drafts/{id}/generate:
+    post:
+      operationId: generateTtaSection
+      tags: [drafting]
+      summary: Generate a review-ready TTA section draft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TtaGenerationInput" }
+      responses:
+        "200":
+          description: Generated TTA section content
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TtaGenerationResult" }
 components:
   schemas:
     HealthStatus:
@@ -228,4 +251,14 @@ components:
         sections:
           type: array
           items: { $ref: "#/components/schemas/DraftSection" }
+    TtaGenerationInput:
+      type: object
+      required: [sectionId]
+      properties:
+        sectionId: { type: string }
+    TtaGenerationResult:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string }
 
