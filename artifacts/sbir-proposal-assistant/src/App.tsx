@@ -226,14 +226,33 @@ function SkeletonCards() {
   return <div className="opportunity-grid">{[1, 2, 3, 4].map((item) => <div className="skeleton-card" key={item}><span /><i /><b /><em /><small /></div>)}</div>;
 }
 
+function SearchPrompt() {
+  return (
+    <div className="search-prompt">
+      <div className="search-prompt-icon"><Search size={32} /></div>
+      <h3>Search the SBIR/STTR award record</h3>
+      <p>Type a company name, technology, agency, or topic keyword above to find awarded programs eligible for Phase II continuation.</p>
+      <div className="search-prompt-hints">
+        <span className="tag">Edge AI</span>
+        <span className="tag">Autonomous systems</span>
+        <span className="tag">Grid resilience</span>
+        <span className="tag">DOE</span>
+        <span className="tag">Navy</span>
+      </div>
+    </div>
+  );
+}
+
 function Home() {
   const [query, setQuery] = useState("");
   const [agency, setAgency] = useState("");
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState("match");
   const [showFilters, setShowFilters] = useState(false);
+
+  const hasSearch = query.trim().length > 0 || agency.length > 0 || status.length > 0;
   const params = useMemo(() => ({ q: query || undefined, agency: agency || undefined, status: status || undefined, limit: 50 }), [query, agency, status]);
-  const { data, isLoading, isError, refetch } = useListOpportunities(params);
+  const { data, isLoading, isError, refetch } = useListOpportunities(params, { query: { enabled: hasSearch, queryKey: ["opportunities", params] } });
   const { data: drafts } = useListDrafts();
   const opportunities = useMemo(() => {
     const items = [...(((data as Opportunity[] | undefined) ?? []))];
@@ -246,13 +265,8 @@ function Home() {
       <PageIntro eyebrow="Award intelligence" title="Find a proven solution to take forward.">
         <p>Search awarded SBIR/STTR technologies by company, solution, agency, or topic, then build a Phase II continuation TTA around the transition path.</p>
       </PageIntro>
-      <section className="signal-banner">
-        <div className="signal-orbit"><Target size={21} /></div>
-        <div><strong>Your profile is doing the matching.</strong><span>Results are ranked against Radian Systems’ capabilities and keywords.</span></div>
-        <Link href="/profile" className="text-link" data-testid="link-improve-match">Improve your match <ArrowUpRight size={14} /></Link>
-      </section>
       <section className="search-panel">
-        <div className="search-field"><Search size={18} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search awardee company or solution" data-testid="input-search-opportunities" />{query && <button className="clear-search" onClick={() => setQuery("")} aria-label="Clear search" data-testid="button-clear-search"><X size={14} /></button>}</div>
+        <div className="search-field"><Search size={18} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search awardee, technology, agency, or topic…" data-testid="input-search-opportunities" autoFocus />{query && <button className="clear-search" onClick={() => setQuery("")} aria-label="Clear search" data-testid="button-clear-search"><X size={14} /></button>}</div>
         <button className={`filter-button ${showFilters || agency || status ? "filter-active" : ""}`} onClick={() => setShowFilters(!showFilters)} data-testid="button-toggle-filters"><Filter size={16} /> Filters {agency || status ? <span className="filter-count">1</span> : null}</button>
         <div className="sort-field"><span>Sort</span><select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort awards" data-testid="select-sort-opportunities"><option value="match">Best match</option><option value="deadline">Most recent</option></select><ChevronDown size={14} /></div>
       </section>
@@ -261,12 +275,24 @@ function Home() {
         <label>Award status<select value={status} onChange={(event) => setStatus(event.target.value)} data-testid="select-filter-status"><option value="">All statuses</option><option value="awarded">Awarded</option></select></label>
         {(agency || status) && <button className="clear-filters" onClick={() => { setAgency(""); setStatus(""); }} data-testid="button-clear-filters">Clear filters</button>}
       </div>}
-      <div className="results-heading"><div><span className="eyebrow">Matching SBIR/STTR awards</span><h2>{isLoading ? "Searching awards…" : `${opportunities.length} awards in view`}</h2></div><div className="results-note"><span className="tiny-green-dot" /> Starter award index — live SBIR.gov sync next</div></div>
-      {isLoading ? <SkeletonCards /> : isError ? <ErrorState onRetry={() => refetch()} /> : opportunities.length ? <div className="opportunity-grid">{opportunities.map((opportunity) => <OpportunityCard opportunity={opportunity} key={opportunity.id} />)}</div> : <EmptyOpportunities query={query} onReset={() => setQuery("")} />}
-      <section className="drafts-strip">
-        <div className="strip-title"><div><span className="eyebrow">In progress</span><h2>Keep the thinking moving</h2></div><Link href="/profile" className="text-link" data-testid="link-view-profile">Company profile <ArrowUpRight size={14} /></Link></div>
-        {draftList.length ? <div className="draft-cards">{draftList.slice(0, 2).map((draft) => <DraftCard draft={draft} key={draft.id} />)}</div> : <div className="draft-empty-card"><div className="empty-doodle"><FilePenLine size={20} /></div><div><strong>No TTA drafts yet</strong><span>Open an award to start with a pre-filled Technology Transition Agreement.</span></div></div>}
-      </section>
+
+      {!hasSearch ? (
+        <>
+          <SearchPrompt />
+          <section className="drafts-strip">
+            <div className="strip-title"><div><span className="eyebrow">In progress</span><h2>Continue a TTA draft</h2></div><Link href="/profile" className="text-link" data-testid="link-view-profile">Company profile <ArrowUpRight size={14} /></Link></div>
+            {draftList.length ? <div className="draft-cards">{draftList.slice(0, 2).map((draft) => <DraftCard draft={draft} key={draft.id} />)}</div> : <div className="draft-empty-card"><div className="empty-doodle"><FilePenLine size={20} /></div><div><strong>No TTA drafts yet</strong><span>Search for an award above to start with a pre-filled Technology Transition Agreement.</span></div></div>}
+          </section>
+        </>
+      ) : (
+        <>
+          <div className="results-heading">
+            <div><span className="eyebrow">Matching SBIR/STTR awards</span><h2>{isLoading ? "Searching awards…" : `${opportunities.length} award${opportunities.length === 1 ? "" : "s"} found`}</h2></div>
+            <div className="results-note"><span className="tiny-green-dot" /> Starter award index — live SBIR.gov sync next</div>
+          </div>
+          {isLoading ? <SkeletonCards /> : isError ? <ErrorState onRetry={() => refetch()} /> : opportunities.length ? <div className="opportunity-grid">{opportunities.map((opportunity) => <OpportunityCard opportunity={opportunity} key={opportunity.id} />)}</div> : <EmptyOpportunities query={query} onReset={() => { setQuery(""); setAgency(""); setStatus(""); }} />}
+        </>
+      )}
     </div>
   );
 }
@@ -294,7 +320,7 @@ function OpportunityDetail() {
   const existing = ((drafts as Draft[] | undefined) ?? []).find((draft) => draft.opportunityId === id);
   const beginDraft = () => {
     if (existing) { setLocation(`/drafts/${existing.id}`); return; }
-    createDraft.mutate({ data: { opportunityId: id } }, { onSuccess: (draft) => setLocation(`/drafts/${draft.id}`) });
+    createDraft.mutate({ data: { opportunityId: id } }, { onSuccess: (draft) => setLocation(`/drafts/${draft.id}?onboarding=1`) });
   };
   if (isLoading) return <DetailLoading />;
   if (isError || !opportunity) return <div className="detail-wrap"><ErrorState onRetry={() => refetch()} /></div>;
@@ -326,6 +352,51 @@ function DetailLoading() {
   return <div className="detail-wrap"><div className="skeleton-detail"><span /><i /><b /><em /><small /><small /></div></div>;
 }
 
+const ttaFillSteps = [
+  { label: "Business case", detail: "Mapping the transition value and mission impact" },
+  { label: "Operational need", detail: "Framing the mission gap from the award record" },
+  { label: "Funding history", detail: "Structuring Phase I and Phase II award facts" },
+  { label: "Integration strategy", detail: "Setting up the path into the target environment" },
+  { label: "Readiness levels", detail: "Leaving evidence fields ready for confirmation" },
+  { label: "Risks & exit criteria", detail: "Adding review prompts for measurable outcomes" },
+  { label: "Appendices A / B", detail: "Preparing the funding roadmap and task plan" },
+];
+
+function TtaFillAnimation({ title, onSkip }: { title: string; onSkip: () => void }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setStep((current) => Math.min(current + 1, ttaFillSteps.length - 1));
+    }, 330);
+    const finish = window.setTimeout(onSkip, 2860);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(finish);
+    };
+  }, [onSkip]);
+
+  const current = ttaFillSteps[step];
+  return (
+    <div className="tta-fill-overlay" role="status" aria-live="polite">
+      <div className="tta-fill-modal">
+        <div className="tta-fill-topline"><span className="agent-pulse"><span /> Agent is preparing your TTA</span><span className="tta-fill-count">{step + 1} / {ttaFillSteps.length}</span></div>
+        <div className="tta-fill-title"><div className="agent-orbit"><Sparkles size={19} /></div><div><span className="eyebrow">Technology Transition Agreement</span><h2>Filling the first draft</h2><p>{title}</p></div></div>
+        <div className="tta-fill-document">
+          <div className="document-ruler"><span /><span /><span /></div>
+          <div className="document-heading"><span className="document-number">04</span><div><i /><b /></div></div>
+          <div className="document-line document-line-long" />
+          <div className="document-line document-line-medium" />
+          <div className="document-lines"><span /><span /><span /><span /></div>
+          <div className="document-fill-cursor"><span className="cursor-dot" /><span className="cursor-bar" /></div>
+        </div>
+        <div className="tta-fill-status"><div><strong>{current.label}</strong><span>{current.detail}</span></div><span className="typing-dots"><i /><i /><i /></span></div>
+        <div className="tta-fill-progress"><span style={{ width: `${((step + 1) / ttaFillSteps.length) * 100}%` }} /></div>
+        <button className="tta-skip" onClick={onSkip} data-testid="button-skip-tta-fill-animation">Skip animation <ChevronRight size={14} /></button>
+      </div>
+    </div>
+  );
+}
+
 function DraftEditor() {
   const { id = "" } = useParams<{ id: string }>();
   const { data, isLoading, isError, refetch } = useListDrafts();
@@ -333,6 +404,7 @@ function DraftEditor() {
   const generateTtaSection = useGenerateTtaSection();
   const [activeSection, setActiveSection] = useState("");
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
+  const [showFillAnimation, setShowFillAnimation] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("onboarding") === "1");
   const drafts = (data as Draft[] | undefined) ?? [];
   const draft = drafts.find((item) => item.id === id);
   const sections = draft?.sections ?? [];
@@ -352,6 +424,12 @@ function DraftEditor() {
       { onSuccess: (result) => setDraftValues((values) => ({ ...values, [active.id]: result.content })) },
     );
   };
+  const finishFillAnimation = () => {
+    setShowFillAnimation(false);
+    if (typeof window !== "undefined" && window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  };
   const exportDraft = () => {
     if (!draft) return;
     const text = sections.map((section) => `${section.label}\n\n${draftValues[section.id] ?? section.content ?? "Not started"}\n`).join("\n");
@@ -366,7 +444,8 @@ function DraftEditor() {
     <div className="editor-grid">
       <aside className="section-sidebar"><div className="outline-title"><span className="eyebrow">Draft outline</span><strong>{completion}% complete</strong></div><div className="overall-progress"><span style={{ width: `${completion}%` }} /></div><div className="section-list">{sections.map((section, index) => <button key={section.id} className={`section-item ${(active?.id === section.id) ? "section-item-active" : ""}`} onClick={() => { setActiveSection(section.id); }} data-testid={`button-section-${section.id}`}><span className={`section-index ${section.completion >= 100 ? "section-done" : ""}`}>{section.completion >= 100 ? <Check size={13} /> : String(index + 1).padStart(2, "0")}</span><span className="section-label">{section.label}<small>{section.completion === 0 ? "Not started" : `${section.completion}% drafted`}</small></span><ChevronRight size={14} /></button>)}</div><div className="editor-tip"><Lightbulb size={16} /><span><strong>Writing cue</strong>Start with the specific problem your technology makes possible to solve.</span></div></aside>
       <section className="writing-pane">{active ? <><div className="writing-heading"><div><span className="section-index large-index">{String(sections.indexOf(active) + 1).padStart(2, "0")}</span><div><div className="eyebrow">Current TTA section</div><h2>{active.label}</h2></div></div><span className="completion-badge">{active.completion}% complete</span></div><div className="writing-card"><div className="writing-toolbar"><span>TTA working language</span><span className="toolbar-hint">Use verified facts. This draft does not replace required approvals.</span><button className="secondary-button" onClick={generateSection} disabled={generateTtaSection.isPending} data-testid="button-generate-tta-section"><Sparkles size={15} />{generateTtaSection.isPending ? "Drafting…" : "Generate draft"}</button></div>{generateTtaSection.isError && <div className="inline-error">The drafting assistant could not generate this section. Try again.</div>}<textarea value={currentValue} onChange={(event) => updateContent(event.target.value)} onBlur={saveSection} placeholder="Begin drafting this TTA section…" data-testid={`textarea-section-${active.id}`} /><div className="writing-footer"><span>{currentValue.length} characters</span><button className="primary-button small-button" onClick={saveSection} disabled={updateDraft.isPending} data-testid="button-save-section">{updateDraft.isPending ? "Saving…" : "Save section"}<Check size={15} /></button></div></div><div className="next-section-card"><div><span className="eyebrow">Next up</span><strong>{sections[sections.indexOf(active) + 1]?.label || "Final review"}</strong></div><button className="icon-button" onClick={() => { const next = sections[sections.indexOf(active) + 1]; if (next) setActiveSection(next.id); }} aria-label="Go to next section" data-testid="button-next-section"><ChevronRight size={18} /></button></div></> : <div className="empty-state"><div className="empty-symbol"><ClipboardList size={24} /></div><h3>Your TTA is waiting</h3><p>This draft does not have any sections yet.</p></div>}</section>
-    </div>
+     </div>
+     {showFillAnimation && <TtaFillAnimation title={draft.opportunityTitle} onSkip={finishFillAnimation} />}
   </div>;
 }
 

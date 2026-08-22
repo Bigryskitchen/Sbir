@@ -1,0 +1,1 @@
+- [TTA guided-fill animation](tta-guided-fill.md) — Keep the new-draft agent moment brief, skippable, and non-blocking.
