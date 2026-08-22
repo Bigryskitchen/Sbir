@@ -27,6 +27,7 @@ import {
 import {
   getGetOpportunityQueryKey,
   useCreateDraft,
+  useGenerateTtaDocument,
   useGenerateTtaSection,
   useGetCompanyProfile,
   useGetOpportunity,
@@ -362,20 +363,27 @@ const ttaFillSteps = [
   { label: "Appendices A / B", detail: "Preparing the funding roadmap and task plan" },
 ];
 
-function TtaFillAnimation({ title, onSkip }: { title: string; onSkip: () => void }) {
+function TtaFillAnimation({ title, onSkip, isReady }: { title: string; onSkip: () => void; isReady: boolean }) {
   const [step, setStep] = useState(0);
+  const [minimumElapsed, setMinimumElapsed] = useState(false);
   useEffect(() => {
     const interval = window.setInterval(() => {
       setStep((current) => Math.min(current + 1, ttaFillSteps.length - 1));
     }, 330);
-    const finish = window.setTimeout(onSkip, 2860);
     return () => {
       window.clearInterval(interval);
-      window.clearTimeout(finish);
     };
-  }, [onSkip]);
+  }, []);
+  useEffect(() => {
+    const minimum = window.setTimeout(() => setMinimumElapsed(true), 2860);
+    return () => window.clearTimeout(minimum);
+  }, []);
+  useEffect(() => {
+    if (minimumElapsed && isReady) onSkip();
+  }, [minimumElapsed, isReady]);
 
   const current = ttaFillSteps[step];
+  const statusDetail = isReady ? "Draft complete — opening your editable TTA" : minimumElapsed ? "Finishing the full agreement draft" : current.detail;
   return (
     <div className="tta-fill-overlay" role="status" aria-live="polite">
       <div className="tta-fill-modal">
@@ -389,8 +397,8 @@ function TtaFillAnimation({ title, onSkip }: { title: string; onSkip: () => void
           <div className="document-lines"><span /><span /><span /><span /></div>
           <div className="document-fill-cursor"><span className="cursor-dot" /><span className="cursor-bar" /></div>
         </div>
-        <div className="tta-fill-status"><div><strong>{current.label}</strong><span>{current.detail}</span></div><span className="typing-dots"><i /><i /><i /></span></div>
-        <div className="tta-fill-progress"><span style={{ width: `${((step + 1) / ttaFillSteps.length) * 100}%` }} /></div>
+        <div className="tta-fill-status"><div><strong>{isReady ? "All TTA sections" : current.label}</strong><span>{statusDetail}</span></div><span className="typing-dots"><i /><i /><i /></span></div>
+        <div className="tta-fill-progress"><span style={{ width: `${isReady ? 100 : ((step + 1) / ttaFillSteps.length) * 100}%` }} /></div>
         <button className="tta-skip" onClick={onSkip} data-testid="button-skip-tta-fill-animation">Skip animation <ChevronRight size={14} /></button>
       </div>
     </div>
@@ -401,16 +409,18 @@ function DraftEditor() {
   const { id = "" } = useParams<{ id: string }>();
   const { data, isLoading, isError, refetch } = useListDrafts();
   const updateDraft = useUpdateDraft();
+  const generateTtaDocument = useGenerateTtaDocument();
   const generateTtaSection = useGenerateTtaSection();
   const [activeSection, setActiveSection] = useState("");
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
+  const [generatedCompletions, setGeneratedCompletions] = useState<Record<string, number>>({});
   const [showFillAnimation, setShowFillAnimation] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("onboarding") === "1");
   const drafts = (data as Draft[] | undefined) ?? [];
   const draft = drafts.find((item) => item.id === id);
   const sections = draft?.sections ?? [];
   const active = sections.find((section) => section.id === (activeSection || sections[0]?.id));
   const currentValue = active ? draftValues[active.id] ?? active.content : "";
-  const completion = sections.length ? Math.round(sections.reduce((sum, section) => sum + section.completion, 0) / sections.length) : 0;
+  const completion = sections.length ? Math.round(sections.reduce((sum, section) => sum + (generatedCompletions[section.id] ?? section.completion), 0) / sections.length) : 0;
   const updateContent = (value: string) => { if (active) setDraftValues((values) => ({ ...values, [active.id]: value })); };
   const saveSection = () => {
     if (!draft || !active) return;
@@ -430,6 +440,19 @@ function DraftEditor() {
       window.history.replaceState(null, "", window.location.pathname);
     }
   };
+  useEffect(() => {
+    if (!draft || !showFillAnimation || generateTtaDocument.isPending || generateTtaDocument.isSuccess || generateTtaDocument.isError) return;
+    generateTtaDocument.mutate(
+      { id: draft.id },
+      {
+        onSuccess: (result) => {
+          setDraftValues(Object.fromEntries(result.sections.map((section) => [section.id, section.content])));
+          setGeneratedCompletions(Object.fromEntries(result.sections.map((section) => [section.id, 72])));
+        },
+        onError: finishFillAnimation,
+      },
+    );
+  }, [draft, showFillAnimation, generateTtaDocument.isPending, generateTtaDocument.isSuccess, generateTtaDocument.isError]);
   const exportDraft = () => {
     if (!draft) return;
     const text = sections.map((section) => `${section.label}\n\n${draftValues[section.id] ?? section.content ?? "Not started"}\n`).join("\n");
@@ -442,10 +465,10 @@ function DraftEditor() {
   return <div className="editor-wrap">
         <div className="editor-header"><div><Link href={`/opportunities/${draft.opportunityId}`} className="back-link" data-testid="link-back-opportunity"><ArrowLeft size={15} /> Award</Link><div className="eyebrow">Technology Transition Agreement</div><h1>{draft.opportunityTitle}</h1><p>Use the May 2026 ART TTA structure to make the transition case, one section at a time.</p></div><div className="editor-actions"><span className="save-status">{updateDraft.isPending ? "Saving…" : updateDraft.isSuccess ? "Saved just now" : "Autosave ready"}</span><button className="secondary-button" onClick={exportDraft} data-testid="button-export-draft"><Download size={16} /> Export TTA draft</button></div></div>
     <div className="editor-grid">
-      <aside className="section-sidebar"><div className="outline-title"><span className="eyebrow">Draft outline</span><strong>{completion}% complete</strong></div><div className="overall-progress"><span style={{ width: `${completion}%` }} /></div><div className="section-list">{sections.map((section, index) => <button key={section.id} className={`section-item ${(active?.id === section.id) ? "section-item-active" : ""}`} onClick={() => { setActiveSection(section.id); }} data-testid={`button-section-${section.id}`}><span className={`section-index ${section.completion >= 100 ? "section-done" : ""}`}>{section.completion >= 100 ? <Check size={13} /> : String(index + 1).padStart(2, "0")}</span><span className="section-label">{section.label}<small>{section.completion === 0 ? "Not started" : `${section.completion}% drafted`}</small></span><ChevronRight size={14} /></button>)}</div><div className="editor-tip"><Lightbulb size={16} /><span><strong>Writing cue</strong>Start with the specific problem your technology makes possible to solve.</span></div></aside>
-      <section className="writing-pane">{active ? <><div className="writing-heading"><div><span className="section-index large-index">{String(sections.indexOf(active) + 1).padStart(2, "0")}</span><div><div className="eyebrow">Current TTA section</div><h2>{active.label}</h2></div></div><span className="completion-badge">{active.completion}% complete</span></div><div className="writing-card"><div className="writing-toolbar"><span>TTA working language</span><span className="toolbar-hint">Use verified facts. This draft does not replace required approvals.</span><button className="secondary-button" onClick={generateSection} disabled={generateTtaSection.isPending} data-testid="button-generate-tta-section"><Sparkles size={15} />{generateTtaSection.isPending ? "Drafting…" : "Generate draft"}</button></div>{generateTtaSection.isError && <div className="inline-error">The drafting assistant could not generate this section. Try again.</div>}<textarea value={currentValue} onChange={(event) => updateContent(event.target.value)} onBlur={saveSection} placeholder="Begin drafting this TTA section…" data-testid={`textarea-section-${active.id}`} /><div className="writing-footer"><span>{currentValue.length} characters</span><button className="primary-button small-button" onClick={saveSection} disabled={updateDraft.isPending} data-testid="button-save-section">{updateDraft.isPending ? "Saving…" : "Save section"}<Check size={15} /></button></div></div><div className="next-section-card"><div><span className="eyebrow">Next up</span><strong>{sections[sections.indexOf(active) + 1]?.label || "Final review"}</strong></div><button className="icon-button" onClick={() => { const next = sections[sections.indexOf(active) + 1]; if (next) setActiveSection(next.id); }} aria-label="Go to next section" data-testid="button-next-section"><ChevronRight size={18} /></button></div></> : <div className="empty-state"><div className="empty-symbol"><ClipboardList size={24} /></div><h3>Your TTA is waiting</h3><p>This draft does not have any sections yet.</p></div>}</section>
+      <aside className="section-sidebar"><div className="outline-title"><span className="eyebrow">Draft outline</span><strong>{completion}% complete</strong></div><div className="overall-progress"><span style={{ width: `${completion}%` }} /></div><div className="section-list">{sections.map((section, index) => { const sectionCompletion = generatedCompletions[section.id] ?? section.completion; return <button key={section.id} className={`section-item ${(active?.id === section.id) ? "section-item-active" : ""}`} onClick={() => { setActiveSection(section.id); }} data-testid={`button-section-${section.id}`}><span className={`section-index ${sectionCompletion >= 100 ? "section-done" : ""}`}>{sectionCompletion >= 100 ? <Check size={13} /> : String(index + 1).padStart(2, "0")}</span><span className="section-label">{section.label}<small>{sectionCompletion === 0 ? "Not started" : `${sectionCompletion}% drafted`}</small></span><ChevronRight size={14} /></button>; })}</div><div className="editor-tip"><Lightbulb size={16} /><span><strong>Writing cue</strong>Everything is editable—replace draft language with verified program facts before review.</span></div></aside>
+      <section className="writing-pane">{active ? <><div className="writing-heading"><div><span className="section-index large-index">{String(sections.indexOf(active) + 1).padStart(2, "0")}</span><div><div className="eyebrow">Current TTA section</div><h2>{active.label}</h2></div></div><span className="completion-badge">{generatedCompletions[active.id] ?? active.completion}% complete</span></div><div className="writing-card"><div className="writing-toolbar"><span>TTA working language</span><span className="toolbar-hint">Use verified facts. This draft does not replace required approvals.</span><button className="secondary-button" onClick={generateSection} disabled={generateTtaSection.isPending} data-testid="button-generate-tta-section"><Sparkles size={15} />{generateTtaSection.isPending ? "Redrafting…" : "Redraft section"}</button></div>{generateTtaSection.isError && <div className="inline-error">The drafting assistant could not generate this section. Try again.</div>}<textarea value={currentValue} onChange={(event) => updateContent(event.target.value)} onBlur={saveSection} placeholder="Begin drafting this TTA section…" data-testid={`textarea-section-${active.id}`} /><div className="writing-footer"><span>{currentValue.length} characters</span><button className="primary-button small-button" onClick={saveSection} disabled={updateDraft.isPending} data-testid="button-save-section">{updateDraft.isPending ? "Saving…" : "Save section"}<Check size={15} /></button></div></div><div className="next-section-card"><div><span className="eyebrow">Next up</span><strong>{sections[sections.indexOf(active) + 1]?.label || "Final review"}</strong></div><button className="icon-button" onClick={() => { const next = sections[sections.indexOf(active) + 1]; if (next) setActiveSection(next.id); }} aria-label="Go to next section" data-testid="button-next-section"><ChevronRight size={18} /></button></div></> : <div className="empty-state"><div className="empty-symbol"><ClipboardList size={24} /></div><h3>Your TTA is waiting</h3><p>This draft does not have any sections yet.</p></div>}</section>
      </div>
-     {showFillAnimation && <TtaFillAnimation title={draft.opportunityTitle} onSkip={finishFillAnimation} />}
+     {showFillAnimation && <TtaFillAnimation title={draft.opportunityTitle} onSkip={finishFillAnimation} isReady={generateTtaDocument.isSuccess} />}
   </div>;
 }
 

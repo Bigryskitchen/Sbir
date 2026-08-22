@@ -173,6 +173,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TtaGenerationResult" }
+  /drafts/{id}/generate-all:
+    post:
+      operationId: generateTtaDocument
+      tags: [drafting]
+      summary: Generate the complete TTA draft in one pass
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Complete generated TTA sections
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TtaDocumentGenerationResult" }
 components:
   schemas:
     HealthStatus:
@@ -261,4 +277,16 @@ components:
       required: [content]
       properties:
         content: { type: string }
+    TtaDocumentGenerationResult:
+      type: object
+      required: [sections]
+      properties:
+        sections:
+          type: array
+          items:
+            type: object
+            required: [id, content]
+            properties:
+              id: { type: string }
+              content: { type: string }
 

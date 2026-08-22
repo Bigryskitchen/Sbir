@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import {
   CreateDraftBody,
+  GenerateTtaDocumentParams,
+  GenerateTtaDocumentResponse,
   GenerateTtaSectionBody,
   GenerateTtaSectionParams,
   GenerateTtaSectionResponse,
@@ -13,6 +15,30 @@ import {
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 
 const router: IRouter = Router();
+
+function extractJsonObject(text: string) {
+  const start = text.indexOf("{");
+  if (start === -1) throw new Error("The drafting service did not return JSON");
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const character = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === "\"") inString = false;
+      continue;
+    }
+    if (character === "\"") inString = true;
+    else if (character === "{") depth += 1;
+    else if (character === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, index + 1);
+    }
+  }
+  throw new Error("The drafting service returned incomplete JSON");
+}
 
 const opportunities = [
   {
@@ -219,6 +245,63 @@ Write a first-draft replacement for this TTA section. Include only the section b
   } catch (error) {
     req.log.error({ err: error, draftId: id, sectionId }, "TTA generation failed");
     return res.status(502).json({ error: "Unable to generate TTA draft language" });
+  }
+});
+
+router.post("/drafts/:id/generate-all", async (req, res) => {
+  const { id } = GenerateTtaDocumentParams.parse(req.params);
+  const draft = drafts.find((item) => item.id === id);
+  if (!draft) return res.status(404).json({ error: "Draft not found" });
+
+  const award = opportunities.find((item) => item.id === draft.opportunityId);
+  if (!award) return res.status(404).json({ error: "Source award not found" });
+
+  try {
+    const response = await anthropic.messages.create({
+      model: "claude-haiku-4-5",
+      max_tokens: 8192,
+      system: `You prepare an internal first draft of a Department of War SBIR/STTR Accelerated Research for Transition (ART) Technology Transition Agreement (TTA). Return only valid JSON with this exact shape: {"sections":[{"id":"section-id","content":"section body"}]}. Include every requested section exactly once and preserve each id. Write concise, useful draft language: one or two short paragraphs or a compact list per section. Use only the facts supplied. Never invent contract numbers, funding, names, readiness levels, performance claims, acquisition commitments, milestones, or approvals. For missing information, use a concise bracketed placeholder such as [Confirm sponsoring program] or [Insert verified Phase II contract number]. Do not say the TTA is approved, binding, or ready to submit. This is an internal drafting aid, not legal, contracting, or program approval.`,
+      messages: [{
+        role: "user",
+        content: `Source award:
+${JSON.stringify({
+  awardee: award.companyName,
+  agency: award.agency,
+  topic: award.topic,
+  technology: award.title,
+  phase: award.phase,
+  awardDate: award.deadline,
+  awardAmount: award.awardCeiling,
+  summary: award.summary,
+  focusAreas: award.tags,
+})}
+
+Applicant/company profile:
+${JSON.stringify(profile)}
+
+TTA sections to draft:
+${JSON.stringify(draft.sections.map(({ id, label, content }) => ({ id, label, planningCue: content })))}`
+      }],
+    });
+    const text = response.content
+      .filter((block) => block.type === "text")
+      .map((block) => block.text)
+      .join("")
+      .trim()
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "");
+    const generated = GenerateTtaDocumentResponse.parse(JSON.parse(extractJsonObject(text)));
+    const generatedById = new Map(generated.sections.map((section) => [section.id, section.content]));
+    draft.sections = draft.sections.map((section) => {
+      const content = generatedById.get(section.id);
+      return content ? { ...section, content, completion: 72 } : section;
+    });
+    draft.updatedAt = new Date().toISOString();
+    draft.status = "In progress";
+    return res.json({ sections: draft.sections.map(({ id, content }) => ({ id, content })) });
+  } catch (error) {
+    req.log.error({ err: error, draftId: id }, "Full TTA generation failed");
+    return res.status(502).json({ error: "Unable to generate the full TTA draft" });
   }
 });
 

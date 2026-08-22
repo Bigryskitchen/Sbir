@@ -3,8 +3,8 @@ name: TTA guided-fill animation
 description: The new-draft transition includes a short, skippable visual preparation moment.
 ---
 
-For a new Technology Transition Agreement draft, show a compact guided-fill animation before entering the editor. It should finish in a few seconds and always include a skip control.
+For a new Technology Transition Agreement draft, automatically generate the complete editable agreement in one AI pass while a compact guided-fill animation plays. It should finish in a few seconds when the draft is ready and always include a skip control.
 
-**Why:** The user wants a satisfying, visible sense of the agent organizing the document, without a long delay.
+**Why:** The user wants a satisfying, visible sense of the agent drafting the document without a long delay or repeated section-by-section clicks.
 
-**How to apply:** Keep future changes to the new-draft workflow brief, non-blocking, and accessible with reduced-motion support.
+**How to apply:** Keep the new-draft workflow brief and accessible with reduced-motion support; reserve per-section generation for optional redrafts, not the primary drafting flow.

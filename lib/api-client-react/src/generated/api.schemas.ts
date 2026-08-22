@@ -73,6 +73,15 @@ export interface TtaGenerationResult {
   content: string;
 }
 
+export type TtaDocumentGenerationResultSectionsItem = {
+  id: string;
+  content: string;
+};
+
+export interface TtaDocumentGenerationResult {
+  sections: TtaDocumentGenerationResultSectionsItem[];
+}
+
 export type ListOpportunitiesParams = {
 q?: string;
 agency?: string;

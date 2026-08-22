@@ -15,5 +15,7 @@ export * from './opportunity';
 export * from './proposalDraft';
 export * from './proposalDraftInput';
 export * from './proposalDraftUpdate';
+export * from './ttaDocumentGenerationResult';
+export * from './ttaDocumentGenerationResultSectionsItem';
 export * from './ttaGenerationInput';
 export * from './ttaGenerationResult';

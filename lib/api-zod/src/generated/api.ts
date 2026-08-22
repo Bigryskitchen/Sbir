@@ -194,3 +194,18 @@ export const GenerateTtaSectionResponse = zod.object({
 })
 
 
+/**
+ * @summary Generate the complete TTA draft in one pass
+ */
+export const GenerateTtaDocumentParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GenerateTtaDocumentResponse = zod.object({
+  "sections": zod.array(zod.object({
+  "id": zod.string(),
+  "content": zod.string()
+}))
+})
+
+

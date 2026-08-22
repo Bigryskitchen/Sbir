@@ -28,6 +28,7 @@ import type {
   ProposalDraft,
   ProposalDraftInput,
   ProposalDraftUpdate,
+  TtaDocumentGenerationResult,
   TtaGenerationInput,
   TtaGenerationResult
 } from './api.schemas';
@@ -736,5 +737,76 @@ export const useGenerateTtaSection = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getGenerateTtaSectionMutationOptions(options));
+    }
+
+export const getGenerateTtaDocumentUrl = (id: string,) => {
+
+
+
+
+  return `/api/drafts/${id}/generate-all`
+}
+
+/**
+ * @summary Generate the complete TTA draft in one pass
+ */
+export const generateTtaDocument = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<TtaDocumentGenerationResult> => {
+
+  return customFetch<TtaDocumentGenerationResult>(getGenerateTtaDocumentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getGenerateTtaDocumentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateTtaDocument>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateTtaDocument>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['generateTtaDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateTtaDocument>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  generateTtaDocument(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateTtaDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof generateTtaDocument>>>
+
+    export type GenerateTtaDocumentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate the complete TTA draft in one pass
+ */
+export const useGenerateTtaDocument = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateTtaDocument>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateTtaDocument>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getGenerateTtaDocumentMutationOptions(options));
     }
 
