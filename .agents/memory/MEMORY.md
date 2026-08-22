@@ -1,1 +1,2 @@
-- [TTA guided-fill animation](tta-guided-fill.md) — Keep the new-draft agent moment brief, skippable, and non-blocking.
+- [TTA guided-fill animation](tta-guided-fill.md) — Skipping may hide visuals, never the in-progress full-draft state.
+- [TTA template exports](tta-template-exports.md) — Preserve the supplied Office templates; populate them instead of producing generic AI documents.

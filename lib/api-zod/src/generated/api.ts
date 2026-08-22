@@ -209,3 +209,13 @@ export const GenerateTtaDocumentResponse = zod.object({
 })
 
 
+/**
+ * @summary Download filled ART TTA templates
+ */
+export const ExportTtaPackageParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ExportTtaPackageResponse = zod.unknown()
+
+

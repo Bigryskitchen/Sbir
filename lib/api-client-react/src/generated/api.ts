@@ -810,3 +810,80 @@ export const useGenerateTtaDocument = <TError = ErrorType<unknown>,
       return useMutation(getGenerateTtaDocumentMutationOptions(options));
     }
 
+export const getExportTtaPackageUrl = (id: string,) => {
+
+
+
+
+  return `/api/drafts/${id}/export`
+}
+
+/**
+ * @summary Download filled ART TTA templates
+ */
+export const exportTtaPackage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getExportTtaPackageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportTtaPackageQueryKey = (id: string,) => {
+    return [
+    `/api/drafts/${id}/export`
+    ] as const;
+    }
+
+
+export const getExportTtaPackageQueryOptions = <TData = Awaited<ReturnType<typeof exportTtaPackage>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportTtaPackage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportTtaPackageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportTtaPackage>>> = ({ signal }) => exportTtaPackage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportTtaPackage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportTtaPackageQueryResult = NonNullable<Awaited<ReturnType<typeof exportTtaPackage>>>
+export type ExportTtaPackageQueryError = ErrorType<void>
+
+
+/**
+ * @summary Download filled ART TTA templates
+ */
+
+export function useExportTtaPackage<TData = Awaited<ReturnType<typeof exportTtaPackage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportTtaPackage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportTtaPackageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+

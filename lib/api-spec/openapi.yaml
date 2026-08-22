@@ -189,6 +189,23 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TtaDocumentGenerationResult" }
+  /drafts/{id}/export:
+    get:
+      operationId: exportTtaPackage
+      tags: [workspace]
+      summary: Download filled ART TTA templates
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ZIP package containing the completed TTA and roadmap templates
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "404": { description: Draft or source award not found }
 components:
   schemas:
     HealthStatus:

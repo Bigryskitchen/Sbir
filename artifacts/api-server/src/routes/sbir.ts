@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import {
   CreateDraftBody,
+  ExportTtaPackageParams,
   GenerateTtaDocumentParams,
   GenerateTtaDocumentResponse,
   GenerateTtaSectionBody,
@@ -13,6 +14,7 @@ import {
   UpdateDraftParams,
 } from "@workspace/api-zod";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { buildFilledTtaTemplatePackage } from "../lib/tta-template-export";
 
 const router: IRouter = Router();
 
@@ -302,6 +304,36 @@ ${JSON.stringify(draft.sections.map(({ id, label, content }) => ({ id, label, pl
   } catch (error) {
     req.log.error({ err: error, draftId: id }, "Full TTA generation failed");
     return res.status(502).json({ error: "Unable to generate the full TTA draft" });
+  }
+});
+
+router.get("/drafts/:id/export", async (req, res): Promise<void> => {
+  const { id } = ExportTtaPackageParams.parse(req.params);
+  const draft = drafts.find((item) => item.id === id);
+  if (!draft) {
+    res.status(404).json({ error: "Draft not found" });
+    return;
+  }
+
+  const award = opportunities.find((item) => item.id === draft.opportunityId);
+  if (!award) {
+    res.status(404).json({ error: "Source award not found" });
+    return;
+  }
+
+  try {
+    const filledTemplates = await buildFilledTtaTemplatePackage({
+      opportunity: award,
+      profile,
+      draft,
+    });
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${filledTemplates.filename}"`);
+    res.setHeader("Content-Length", String(filledTemplates.bytes.length));
+    res.status(200).send(filledTemplates.bytes);
+  } catch (error) {
+    req.log.error({ err: error, draftId: id }, "Template export failed");
+    res.status(500).json({ error: "Unable to prepare the filled TTA templates" });
   }
 });
 
