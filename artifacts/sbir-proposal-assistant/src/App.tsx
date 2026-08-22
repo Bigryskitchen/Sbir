@@ -158,7 +158,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             <span>Grantline</span><ChevronRight size={14} /><strong>{isHome ? "Discover" : location.startsWith("/opportunities") ? "Opportunity" : location.startsWith("/drafts") ? "Proposal draft" : "Company profile"}</strong>
           </div>
           <div className="topbar-actions">
-            <div className="status-dot"><span />{health?.status ? "Federal index connected" : "Connecting to federal index"}</div>
+            <div className="status-dot"><span />{health?.status ? "Workspace online" : "Connecting to workspace"}</div>
             <button className="icon-button" aria-label="Open help" onClick={() => window.alert("Grantline support is available through your workspace administrator.")} data-testid="button-help"><BookOpen size={18} /></button>
             <div className="top-avatar">RS</div>
           </div>
@@ -242,7 +242,7 @@ function Home() {
   return (
     <div className="home-page">
       <PageIntro eyebrow="Funding intelligence" title="Find the work worth writing for.">
-        <p>Grantline watches the federal funding landscape and surfaces opportunities that fit your company’s actual edge.</p>
+        <p>Explore a curated SBIR/STTR workspace and surface opportunities that fit your company’s actual edge.</p>
       </PageIntro>
       <section className="signal-banner">
         <div className="signal-orbit"><Target size={21} /></div>
@@ -259,7 +259,7 @@ function Home() {
         <label>Opportunity type<select value={status} onChange={(event) => setStatus(event.target.value)} data-testid="select-filter-status"><option value="">All statuses</option><option value="open">Open now</option><option value="upcoming">Upcoming</option></select></label>
         {(agency || status) && <button className="clear-filters" onClick={() => { setAgency(""); setStatus(""); }} data-testid="button-clear-filters">Clear filters</button>}
       </div>}
-      <div className="results-heading"><div><span className="eyebrow">Recommended for you</span><h2>{isLoading ? "Scanning the landscape…" : `${opportunities.length} opportunities in view`}</h2></div><div className="results-note"><span className="tiny-green-dot" /> Updated from federal sources</div></div>
+      <div className="results-heading"><div><span className="eyebrow">Recommended for you</span><h2>{isLoading ? "Scanning the landscape…" : `${opportunities.length} opportunities in view`}</h2></div><div className="results-note"><span className="tiny-green-dot" /> Curated starter opportunity index</div></div>
       {isLoading ? <SkeletonCards /> : isError ? <ErrorState onRetry={() => refetch()} /> : opportunities.length ? <div className="opportunity-grid">{opportunities.map((opportunity) => <OpportunityCard opportunity={opportunity} key={opportunity.id} />)}</div> : <EmptyOpportunities query={query} onReset={() => setQuery("")} />}
       <section className="drafts-strip">
         <div className="strip-title"><div><span className="eyebrow">In progress</span><h2>Keep the thinking moving</h2></div><Link href="/profile" className="text-link" data-testid="link-view-profile">Company profile <ArrowUpRight size={14} /></Link></div>
